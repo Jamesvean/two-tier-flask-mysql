@@ -1,0 +1,44 @@
+name: Compose integration test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create .env from example
+        run: |
+          cp .env.example .env
+          sed -i '/^MYSQL_PASSWORD=/d; /^MYSQL_ROOT_PASSWORD=/d' .env
+          printf 'MYSQL_PASSWORD=%s\nMYSQL_ROOT_PASSWORD=%s\n' \
+            "$(openssl rand -hex 24)" "$(openssl rand -hex 24)" >> .env
+
+      - name: Build and start both tiers
+        run: docker compose up --build -d --wait --wait-timeout 120
+
+      - name: Check Flask is responding
+        run: curl --fail --retry 5 --retry-delay 3 --retry-all-errors http://localhost:5000/health
+
+      - name: Check Flask can query MySQL
+        run: |
+          curl --fail --silent --show-error http://localhost:5000/ \
+            | grep --fixed-strings "Two-Tier Application Connected Successfully!"
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
