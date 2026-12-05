@@ -18,7 +18,13 @@ Install Docker with the Docker Compose plugin, then run:
 ```bash
 git clone https://github.com/Jamesvean/two-tier-flask-mysql.git
 cd two-tier-flask-mysql
-docker compose up --build -d
+cp .env.example .env
+```
+
+Set distinct, non-empty values for `MYSQL_PASSWORD` and `MYSQL_ROOT_PASSWORD` in `.env`, then start both services:
+
+```bash
+docker compose up --build -d --wait
 docker compose ps
 ```
 
@@ -40,14 +46,18 @@ Use `/` to verify the database connection. The `/health` route checks Flask only
 
 ## Configuration
 
-| Flask variable | Default in Compose | Purpose |
-| --- | --- | --- |
-| `DB_HOST` | `db` | MySQL service hostname |
-| `DB_USER` | `root` | MySQL user |
-| `DB_PASSWORD` | Local demo password | Must match the configured MySQL user's password |
-| `DB_NAME` | `mydb` | Database selected by Flask |
+| Variable in `.env` | Purpose |
+| --- | --- |
+| `MYSQL_DATABASE` | Database MySQL creates on first startup |
+| `MYSQL_USER` | Dedicated application user, set to `appuser` in the example |
+| `MYSQL_PASSWORD` | Application user's password, also passed to Flask as `DB_PASSWORD` |
+| `MYSQL_ROOT_PASSWORD` | MySQL administrator password, passed only to the database service |
 
-The checked-in root credentials are for local development. For a shared deployment, use a dedicated application user and supply credentials outside version control.
+Keep local values in the ignored `.env` file. Replace any password previously used from the old committed configuration wherever it was reused.
+
+## Integration tests
+
+[GitHub Actions](.github/workflows/ci.yml) starts both services on pushes to `main` and on pull requests. It generates temporary database passwords, checks `/health`, and verifies the success message from `/`. It prints container logs on failure and removes the temporary database volume after the job.
 
 ## Troubleshooting
 
@@ -57,7 +67,7 @@ docker compose logs --tail=50 web db
 ```
 
 - **Port `5000` is already in use.** Change the Compose port mapping to `"5001:5000"` and open `http://localhost:5001`.
-- **The home page shows a database connection error.** Check the `db` logs and verify that the Flask credentials match the MySQL user. MySQL applies its initialization settings when it creates a fresh data directory. Editing `MYSQL_ROOT_PASSWORD` in Compose won’t change the password in an existing volume.
+- **The home page shows a database connection error.** Check the `db` logs and verify that the Flask credentials match the MySQL user. MySQL applies its initialization settings when it creates a fresh data directory. If you used an older version, create the configured database user and update passwords in the existing MySQL instance to preserve its data. For disposable development data, `docker compose down -v` resets the volume so MySQL can initialize from `.env` on the next startup.
 
 ## Stop the application
 
@@ -74,4 +84,6 @@ This preserves the `mysql_data` volume. Running `docker compose down -v` also de
 | [`app.py`](app.py) | Flask routes and MySQL query |
 | [`Dockerfile`](Dockerfile) | Builds the Flask image from `python:3.12-slim` |
 | [`docker-compose.yml`](docker-compose.yml) | Defines both services, the database health check, and the data volume |
+| [`.env.example`](.env.example) | Template for local database configuration |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Compose integration tests |
 | [`requirements.txt`](requirements.txt) | Lists Flask and MySQL Connector/Python |
