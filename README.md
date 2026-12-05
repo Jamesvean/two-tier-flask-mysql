@@ -1,5 +1,7 @@
 # Two-Tier Flask and MySQL Application
 
+[![Compose integration test](https://github.com/Jamesvean/two-tier-flask-mysql/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Jamesvean/two-tier-flask-mysql/actions/workflows/ci.yml)
+
 A Docker Compose project that connects a Python Flask web application to a MySQL database. Opening the home page runs a SQL query and displays the result in the browser, demonstrating that the two containers can communicate.
 
 ## Architecture
